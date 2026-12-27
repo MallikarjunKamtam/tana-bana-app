@@ -1,6 +1,6 @@
 # System design: textile operations portal
 
-Status: draft 2, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
+Status: draft 3, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
 
 This file is the single design reference for building the product. It was written from the clickable mock (about 45 screens) and the owner's decisions. Where the mock used sample numbers, this file calls them "sample default": they are settings, not fixed rules.
 
@@ -402,6 +402,8 @@ Product recipe fields: reed width, ground ends, pile ends, picks per inch, pile,
 
 Route and decoration per product: the steps in order (dyeing, printing, cutting, stitching, embroidery, checking, packing), each one `own`, `out` or skipped. For printing and embroidery: design number, place and size on the towel, colours, stitch count or number of screens.
 
+Towel weight in product names: a product holds both GSM and weight per piece in grams (formula 14 links them). One setting for the whole tenant says which of the two is shown in product names: `gsm` (default) or `grams`. It applies to every screen, tag, printed paper, report and WhatsApp message, so "Bath towel 27 × 54 · 400 GSM" and "Bath towel 27 × 54 · 376 g" are the same product. Recipe, spec and tolerance screens always show both. The API always returns both numbers; the web app and the print templates pick one.
+
 Fit check for towels across: needed width = (finished width + shrinkage % + selvedge) × towels across, against the reed space of the loom type.
 
 Shifts per unit: name, start, end, break minutes, days the unit runs, weekly off, applies from. Checks: at least one shift, at least 1 hour after the break, no overlap, start date today or later.
@@ -446,6 +448,7 @@ All values are sample defaults.
 | Score weights                    | output 40, quality 30, attendance 20, loom efficiency 10                                                               | super admin        |
 | Spec tolerance per product       | weight 3%, GSM 3%, length 1 cm, width 1 cm, picks 1                                                                    | super admin, admin |
 | Towels across                    | 1, per product and loom type, counts from the next beam                                                                | super admin, admin |
+| Towel weight shown as            | GSM (default) or grams per piece; one choice for the whole tenant                                                      | super admin, admin |
 | Standard rates per product       | counts from the next entry                                                                                             | super admin, admin |
 | Loom type standards              | rpm, efficiency, reed space per loom type                                                                              | super admin, admin |
 | Stop reasons, defect reasons     | lists                                                                                                                  | super admin, admin |
