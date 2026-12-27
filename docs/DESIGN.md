@@ -1,6 +1,6 @@
 # System design: textile operations portal
 
-Status: draft 1, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
+Status: draft 2, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
 
 This file is the single design reference for building the product. It was written from the clickable mock (about 45 screens) and the owner's decisions. Where the mock used sample numbers, this file calls them "sample default": they are settings, not fixed rules.
 
@@ -107,7 +107,7 @@ Scope is per person: a list of companies and units the person may open. A superv
 tenant (the account; the parent, a brand name, makes no bills)
   company (a legal firm: name, short name, GSTIN, PAN, address)
     unit (a shed, a godown, a finishing floor)
-      machine (loom, warping machine, sewing machine, TFO, dyeing machine)
+      machine (loom, warping, sewing, TFO, dyeing, printing, embroidery machine)
 ```
 
 - A single company is a tenant with one company. It can become a group later; it becomes the first company.
@@ -137,7 +137,7 @@ GST logic between own companies (confirm with the accountant): same GSTIN means 
 
 At registration the company answers, for each process, one of `own` (own unit), `out` (sent out on jobwork) or `no` (not done), plus "also for other parties".
 
-Processes: TFO and doubling, warping, sizing, weaving, dyeing and bleaching, cutting, stitching, checking and folding, packing. Cutting, checking and packing cannot be sent out.
+Processes: TFO and doubling, warping, sizing, weaving, dyeing and bleaching, printing, embroidery, cutting, stitching, checking and folding, packing. Cutting, checking and packing cannot be sent out.
 
 Other answers: what is traded (yarn, grey fabric, finished goods, other), what is sold (finished products, warp beams, yarn, grey fabric), where raw material comes from (local purchase, import, party gives the material), units, loom counts per type and unit, other machines, people modules, starting logins.
 
@@ -164,6 +164,7 @@ Module catalogue:
 | Buying and stock | Trading                          | the company trades something                      |
 | Jobwork          | TFO, warping, sizing sent out    | that process is `out`                             |
 | Jobwork          | Weaving, dyeing, stitching out   | that process is `out`                             |
+| Jobwork          | Printing, embroidery sent out    | that process is `out`                             |
 | Jobwork          | Work for other parties           | an own process is also done for other parties     |
 | Jobwork          | Jobwork balance and control      | any process is `out`, or work is done for parties |
 | Production       | TFO in own unit                  | TFO is `own`                                      |
@@ -171,6 +172,7 @@ Module catalogue:
 | Production       | Looms and weaving                | weaving is `own`                                  |
 | Production       | Fabric rolls                     | weaving is done, or the company cuts fabric       |
 | Production       | Dyeing in own unit               | dyeing is `own`                                   |
+| Production       | Printing, embroidery in own unit | that process is `own`                             |
 | Production       | Cutting to packing               | any of cut, stitch, check, pack is `own`          |
 | Stock and sales  | Finished goods stock, planning   | the company stitches or packs                     |
 | Stock and sales  | Orders and dispatch              | the company sells or trades                       |
@@ -187,49 +189,55 @@ Rules:
 - Every change of modules keeps when, who, what and why.
 - A process that is `no` counts zero loss in every formula.
 
-Not in the mock yet, to be designed when needed: sizing, trading, own TFO, own dye house, and weaving, warping and stitching sent out.
+Not in the mock yet, to be designed when needed: sizing, trading, own TFO, own dye house, printing and embroidery (own unit or sent out), and weaving, warping and stitching sent out.
 
 ## 6. Material flow, lot codes and trace
 
 ### 6.1 Flow
 
 ```
-Yarn inward ─► (TFO) ─► Warping ─► Weaving ─► Roll ─► (Dyeing) ─► Cutting ─► Stitching ─► Checking ─► Packing ─► Dispatch
-   Y lot       T lot     B beam    loom run   R roll    D lot        ── carry the D or R code ──        P bale     invoice
+Yarn inward ─► (TFO) ─► Warping ─► Weaving ─► Roll ─► (Dyeing) ─► (Printing) ─► Cutting ─► Stitching ─► (Embroidery) ─► Checking ─► Packing ─► Dispatch
+   Y lot       T lot     B beam    loom run   R roll    D lot       PR lot                                 EM lot                      P bale     invoice
 ```
 
 Steps in brackets can be outside (jobwork), inside, or not done.
+
+Printing and embroidery are steps of the product's route, not of every product. The route says where they sit: printing on the roll or on cut pieces, embroidery on cut or stitched pieces. Cutting, stitching and checking carry the code of the lot they got.
 
 ### 6.2 Lot code
 
 Format: stage letter, month as a word with the year, running number in that month. `R-NOV26-142` reads "roll, November 2026, number 142". The month is a word so nobody reads it as a date.
 
-| Lot          | Letter | Example        | Made when                                    |
-| ------------ | ------ | -------------- | -------------------------------------------- |
-| Yarn lot     | Y      | `Y-DEC26-05`   | goods inward is saved                        |
-| Twisted lot  | T      | `T-DEC26-04`   | the TFO delivery is written                  |
-| Beam         | B      | `B-NOV26-031`  | the beam is saved (pile and ground share it) |
-| Roll         | R      | `R-NOV26-142`  | the roll is doffed                           |
-| Dye lot      | D      | `D-NOV26-019`  | rolls are sent to dyeing                     |
-| Bale         | P      | `P-DEC26-0231` | the bale is packed                           |
-| Party's yarn | PY     | `PY-DEC26-01`  | party material is received                   |
-| Trading lot  | L      | planned        | a traded lot is bought                       |
+| Lot            | Letter | Example        | Made when                                    |
+| -------------- | ------ | -------------- | -------------------------------------------- |
+| Yarn lot       | Y      | `Y-DEC26-05`   | goods inward is saved                        |
+| Twisted lot    | T      | `T-DEC26-04`   | the TFO delivery is written                  |
+| Beam           | B      | `B-NOV26-031`  | the beam is saved (pile and ground share it) |
+| Roll           | R      | `R-NOV26-142`  | the roll is doffed                           |
+| Dye lot        | D      | `D-NOV26-019`  | rolls are sent to dyeing                     |
+| Print lot      | PR     | `PR-DEC26-07`  | goods are sent to printing                   |
+| Embroidery lot | EM     | `EM-DEC26-12`  | pieces are sent to embroidery                |
+| Bale           | P      | `P-DEC26-0231` | the bale is packed                           |
+| Party's yarn   | PY     | `PY-DEC26-01`  | party material is received                   |
+| Trading lot    | L      | planned        | a traded lot is bought                       |
 
-The format is a setting per tenant (prefix, month style, digits). The series is one per tenant, not per company.
+`PR` and `EM` are proposed letters (`P` is the bale, `E` is the employee id). The format is a setting per tenant (prefix, month style, digits). The series is one per tenant, not per company.
 
 ### 6.3 Links
 
-| From                                 | To         | Notes                                                                |
-| ------------------------------------ | ---------- | -------------------------------------------------------------------- |
-| Y lot                                | T lot      | One Y lot per T lot. A T lot can come back in parts                  |
-| T lot, or a dyed Y lot               | Beam       | One twisted lot per beam in the mock. Mixing is an open question     |
-| Pile beam + ground beam + weft Y lot | Loom run   | With knotter, weavers, shifts, stoppages and spec samples            |
-| Loom run                             | Roll       | One loom, several shifts and weavers. Keeps the unit it was woven in |
-| Rolls                                | Dye lot    | Several rolls per lot. Yarn-dyed and party rolls skip dyeing         |
-| Dye lot or roll                      | Finishing  | Cutting, stitching, checking carry the code, with person and machine |
-| Up to two rolls or lots              | Bale       | Mixing in a bale is an open question                                 |
-| Bales, beams or yarn lots            | Invoice    | Every dispatch line carries the codes that left                      |
-| Invoice or bale                      | Buyer case | Links back to a claim on the dyer, twister or supplier               |
+| From                                 | To             | Notes                                                                     |
+| ------------------------------------ | -------------- | ------------------------------------------------------------------------- |
+| Y lot                                | T lot          | One Y lot per T lot. A T lot can come back in parts                       |
+| T lot, or a dyed Y lot               | Beam           | One twisted lot per beam in the mock. Mixing is an open question          |
+| Pile beam + ground beam + weft Y lot | Loom run       | With knotter, weavers, shifts, stoppages and spec samples                 |
+| Loom run                             | Roll           | One loom, several shifts and weavers. Keeps the unit it was woven in      |
+| Rolls                                | Dye lot        | Several rolls per lot. Yarn-dyed and party rolls skip dyeing              |
+| Dye lot or roll                      | Finishing      | Cutting, stitching, checking carry the code, with person and machine      |
+| Dye lot or roll                      | Print lot      | Only when the route has printing. In the roll or as cut pieces            |
+| Cut or stitched pieces               | Embroidery lot | Only when the route has embroidery. The lot groups what was sent together |
+| Up to two rolls or lots              | Bale           | Mixing in a bale is an open question                                      |
+| Bales, beams or yarn lots            | Invoice        | Every dispatch line carries the codes that left                           |
+| Invoice or bale                      | Buyer case     | Links back to a claim on the dyer, twister or supplier                    |
 
 A sale, a jobwork or a loan between own companies attaches to the same code as an extra step. Two companies can own parts of one lot.
 
@@ -273,7 +281,7 @@ Each block lists the records, their main fields, states and hard checks. Field l
 
 ### 7.3 Jobwork
 
-**Sent out (TFO, dyeing; later warping, sizing, weaving, stitching).** One pattern for all:
+**Sent out (TFO, dyeing, printing, embroidery; later warping, sizing, weaving, stitching).** One pattern for all:
 
 - Send: source lots, delivery challan number, party, quantity (kg, bags, or kg and pieces), rate, expected charge, expected return date, loss limit taken from the rules, e-way bill, transport.
 - Receive, possibly in parts: gross, tare parts (paper cones, empty bags), net, pieces, shortage, quality check (shade check for dyeing), charge, receiver.
@@ -281,6 +289,18 @@ Each block lists the records, their main fields, states and hard checks. Field l
 - Save is blocked when the quantity is more than the lot balance, when the lot is on hold, or when the party is marked "stop and check".
 - Loss badge: amber over 80% of the limit, red over the limit.
 - Dyeing: only rolls marked eligible can go. Every missing piece is counted.
+
+Printing and embroidery use the same send and receive pattern, with these additions:
+
+- Goods go as rolls (kg and metres) or as pieces. On return the count is in pieces.
+- The send carries the design: design number, artwork file, place and size on the towel, colours, and stitch count (embroidery) or print method and number of screens (printing).
+- Rate basis is a setting per party, process and design: per piece, per 1,000 stitches, per colour or screen, per metre or per kg. One-time charges (screen making, design punching) are recorded apart from the piece charge.
+- Thread, backing, ink or colour comes from the jobworker or from us. Ours is issued on the same challan and is part of the material balance of that party.
+- A sample is approved before the bulk lot is sent: photo, approver, date. A bulk send without an approved sample asks for a reason.
+- Receive: good + rework + seconds + rejected + short = pieces sent. Defect reasons are a list per process (design out of place, wrong colour, thread break, puckering, stain, print out of register, colour bleeds).
+- There is no weight loss rule. The limits are on rejected and short pieces, in % of pieces sent.
+- A buyer's logo or artwork is locked to that buyer, like a party design.
+- Screens, frames and design files given to the party are returnables.
 
 **Jobwork balance.** Per party: opening + sent − received − loss = balance, of it unexplained, oldest lot, average loss against the limit, bill, holds, payable now. Age buckets. Party statement. Warning at the agreed return date and again later.
 
@@ -318,9 +338,11 @@ Each block lists the records, their main fields, states and hard checks. Field l
 - Doff a roll: roll code, loom, beam, metres (sum of shifts since the last doff), pieces, weight. Shows expected kg and pieces.
 - Flow: draft, sent for approval, approved and locked.
 
+**Printing and embroidery in own unit.** Entry per machine and shift: lot code, design, operator, pieces done, rework, rejects. Thread and ink are issued from the store against the lot. The same sample approval and defect reasons as for jobwork.
+
 **Fabric rolls.** Code, loom, weavers, shifts, size, quality, metres, weight, pieces, eligible for dyeing, grade and defect points per 100 m, rack, state (in grey store, at dyeing, on hold, yarn dyed, party jobwork, dyed and packed), days waiting.
 
-**Cutting to packing.** A board with one column per step; a card moves when the next step is saved.
+**Cutting to packing.** A board with one column per step of the product's route, printing and embroidery included when the route has them; a card moves when the next step is saved.
 
 - Cutting: lot code, roll, cutter, pieces, waste kg.
 - Stitching: lot code, employee, machine, pieces, rate, amount, rejects.
@@ -378,6 +400,8 @@ Products and recipes, units and machines, shifts, parties (one record tagged wit
 
 Product recipe fields: reed width, ground ends, pile ends, picks per inch, pile, ground and weft yarn, pile ratio, crimp, hem, towels across (default 1, with another number per loom type), GSM, pieces per bale, tolerances, route, standard rates.
 
+Route and decoration per product: the steps in order (dyeing, printing, cutting, stitching, embroidery, checking, packing), each one `own`, `out` or skipped. For printing and embroidery: design number, place and size on the towel, colours, stitch count or number of screens.
+
 Fit check for towels across: needed width = (finished width + shrinkage % + selvedge) × towels across, against the reed space of the loom type.
 
 Shifts per unit: name, start, end, break minutes, days the unit runs, weekly off, applies from. Checks: at least one shift, at least 1 hour after the break, no overlap, start date today or later.
@@ -401,7 +425,8 @@ All values are sample defaults.
 | Process loss, standard and limit | TFO 1.0/1.5, warping 0.4/0.5, weaving 2.2/2.5, dyeing 1.5/2.0, cutting 0.5/0.6, stitching 0.5/0.7, seconds 1.8/2.0 (%) | super admin, admin |
 | Tolerance, actual vs expected    | beam 2%, weight 2%, pieces 1%, GSM 3%, loom output 10%                                                                 | super admin, admin |
 | Jobwork loss limit               | from the process loss; overrides by party, count, shade                                                                | super admin, admin |
-| Damage and defect limits         | per process, for example damaged cones 0.5%, pieces short 0                                                            | super admin, admin |
+| Damage and defect limits         | per process, for example damaged cones 0.5%, pieces short 0; rejected and short pieces for printing and embroidery     | super admin, admin |
+| Jobwork rate basis               | per party, process and design: per kg, per metre, per piece, per 1,000 stitches, per colour or screen                  | super admin, admin |
 | Waste to return                  | % and rate per kg per process                                                                                          | super admin, admin |
 | Payment hold per flag            | basis, amount, cap, who releases (section 10)                                                                          | super admin, admin |
 | Who may accept over the limit    | inside the limit: gate supervisor; a little over: admin; more: super admin                                             | super admin, admin |
@@ -461,6 +486,7 @@ Notes:
 
 - Formula 5 must be checked against the twister's machine data. Formula 8 needs a measured pile ratio.
 - Pile and ground yarn pass TFO and warping losses. Weft does not.
+- Rejects at printing and embroidery are a loss step in formulas 17 to 19 when the route of the product has them.
 - Variance tone: fine inside the tolerance, warning up to twice the tolerance, bad beyond.
 - Loss tone: fine up to the limit, warning up to 1.5 times, bad beyond.
 
@@ -529,15 +555,16 @@ A hold per flag: basis (claim value, % of bill, fixed amount, whole bill), a cap
 
 Units per stage:
 
-| Stage               | Units                     |
-| ------------------- | ------------------------- |
-| Yarn, twisted yarn  | kg, bags, cones           |
-| Beams               | kg, metres, beams         |
-| Rolls               | kg, metres, pieces, rolls |
-| Dyeing              | kg and pieces             |
-| Cutting to checking | pieces, waste kg          |
-| Packed              | pieces, bales, kg         |
-| Packing and spares  | pcs, m, kg, L, packs      |
+| Stage                | Units                                          |
+| -------------------- | ---------------------------------------------- |
+| Yarn, twisted yarn   | kg, bags, cones                                |
+| Beams                | kg, metres, beams                              |
+| Rolls                | kg, metres, pieces, rolls                      |
+| Dyeing               | kg and pieces                                  |
+| Cutting to checking  | pieces, waste kg                               |
+| Printing, embroidery | pieces; kg and metres when printed in the roll |
+| Packed               | pieces, bales, kg                              |
+| Packing and spares   | pcs, m, kg, L, packs                           |
 
 Places: yarn store, twisted yarn stock, party-yarn cage, jobwork party, beam rack, loom, grey roll store, dye house, finishing floor by step, godown racks, shelves, returns area, spares cupboard, packing room, "with own company" (jobwork, lent, borrowed). On hold = in the store but not usable.
 
@@ -559,25 +586,25 @@ Planning (sample defaults, per company): low below 25 days of cover, best 40, hi
 
 A number series has: tenant, company (or none for tenant-wide series), kind, period (none, month, financial year), prefix and digits. The next number is taken inside the transaction that saves the paper, with a row lock, so no gaps appear from two users saving together.
 
-| Paper                                  | Sample format    | Series per              |
-| -------------------------------------- | ---------------- | ----------------------- |
-| Lot codes                              | `R-NOV26-142`    | tenant, month           |
-| Inward serial, inward slip             | `IW-0187`        | company                 |
-| Supplier order                         | `PO-DEC26-14`    | company, month          |
-| Delivery challan (TFO), dyeing memo    | `DC-338`         | company                 |
-| Our scale slip                         | `WS-1218`        | company                 |
-| Sales order                            | `SO-0418`        | company                 |
-| Sales invoice                          | `INV-1182`       | company, financial year |
-| Gate pass                              | `GP-0612`        | company                 |
-| Rejection note, return challan         | `RJ-DEC26-02`    | company, month          |
-| Debit note, credit note                | `DN-038`         | company, financial year |
-| Case (buying, selling, jobwork)        | `RC-DEC26-08`    | tenant, month           |
-| Stock count at party                   | `SC-DEC26-03`    | tenant, month           |
-| Loom spec change order                 | `CO-DEC26-07`    | tenant, month           |
-| Wage cut, advance                      | `AD-DEC26-01`    | company, month          |
-| Between companies: sale, jobwork, loan | `IS-DEC26-07`    | tenant, month           |
-| Bill between companies                 | `<short>/IC/041` | company, financial year |
-| Employee, agent, machine               | `E-104`          | tenant                  |
+| Paper                                                    | Sample format    | Series per              |
+| -------------------------------------------------------- | ---------------- | ----------------------- |
+| Lot codes                                                | `R-NOV26-142`    | tenant, month           |
+| Inward serial, inward slip                               | `IW-0187`        | company                 |
+| Supplier order                                           | `PO-DEC26-14`    | company, month          |
+| Jobwork challan (TFO, printing, embroidery), dyeing memo | `DC-338`         | company                 |
+| Our scale slip                                           | `WS-1218`        | company                 |
+| Sales order                                              | `SO-0418`        | company                 |
+| Sales invoice                                            | `INV-1182`       | company, financial year |
+| Gate pass                                                | `GP-0612`        | company                 |
+| Rejection note, return challan                           | `RJ-DEC26-02`    | company, month          |
+| Debit note, credit note                                  | `DN-038`         | company, financial year |
+| Case (buying, selling, jobwork)                          | `RC-DEC26-08`    | tenant, month           |
+| Stock count at party                                     | `SC-DEC26-03`    | tenant, month           |
+| Loom spec change order                                   | `CO-DEC26-07`    | tenant, month           |
+| Wage cut, advance                                        | `AD-DEC26-01`    | company, month          |
+| Between companies: sale, jobwork, loan                   | `IS-DEC26-07`    | tenant, month           |
+| Bill between companies                                   | `<short>/IC/041` | company, financial year |
+| Employee, agent, machine                                 | `E-104`          | tenant                  |
 
 The mock used one invoice series for all companies and the prefix `SC-` for two kinds of paper. This design uses a series per company for tax papers and `CO-` for change orders. GST rules on invoice numbers are to be confirmed with the accountant.
 
@@ -728,13 +755,20 @@ Quantities: `numeric(14,3)` for kg and metres, integer for pieces, bags and cone
 - `employee_ledger` in the same way for wages earned, cuts, advance paid, advance recovered, kharchi.
 - The portal does not replace the accounting software. Ledgers here answer "what do we owe, what is held, what is overdue".
 
-### 16.7 Table groups
+### 16.7 Processes and routes
+
+- `process`: key, name, units in and out (kg, metres, pieces), whether loss is counted in kg or in pieces, whether it can be `own` or `out`, whether it makes a new lot code.
+- `route_step`: the ordered steps of a product, each with its process and its details.
+- `design`: number, artwork file, place, size, colours, stitch count or screens, and the party it is locked to, if any.
+- Jobwork, own production entries, rules, rate lists and standards are all keyed on `process`. TFO, dyeing, printing and embroidery are rows, not separate tables. A new process later is data plus its form fields, not a new module.
+
+### 16.8 Table groups
 
 | Group        | Tables (first cut)                                                                                                                                                                                                                                 |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Platform     | `tenant`, `company`, `unit`, `module_state`, `setup_answer`, `setup_change`                                                                                                                                                                        |
 | Auth         | `user`, `membership`, `role`, `role_permission`, `user_scope`, `session`, `otp`                                                                                                                                                                    |
-| Masters      | `party`, `party_role`, `agent_terms`, `item`, `product`, `recipe`, `machine`, `machine_move`, `shift_set`, `reason`                                                                                                                                |
+| Masters      | `party`, `party_role`, `agent_terms`, `item`, `product`, `recipe`, `process`, `route_step`, `design`, `machine`, `machine_move`, `shift_set`, `reason`                                                                                             |
 | Rules        | `rule_set`, `number_series`                                                                                                                                                                                                                        |
 | Stock        | `lot`, `lot_link`, `lot_event`, `place`, `stock_move`, `stock_balance`, `stock_count`                                                                                                                                                              |
 | Purchase     | `inward`, `inward_bag_line`, `inward_reject`, `purchase_order`, `supplier_return`                                                                                                                                                                  |
@@ -827,19 +861,19 @@ CI on every push to `dev` and `master`: format check, lint, type check, tests, b
 
 Each phase ends with something a mill can use.
 
-| Phase | Name                  | Contents                                                                                                         |
-| ----- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 0     | Setup                 | Monorepo, CI, health check. Done                                                                                 |
-| 1     | Foundation            | Tenants, companies, units, login, roles and scope, modules, rules engine, numbering, audit, languages, app shell |
-| 2     | Masters               | Parties, agents, items, products and recipes, machines, shifts, formula library, yield calculator                |
-| 3     | Buying and yarn stock | Goods inward with bag lines and tags, lots, stock ledger, yarn stock, documents                                  |
-| 4     | Yarn to roll          | TFO sent out, warping, loom allocation, weaving entry, loom floor, rolls, phone entry                            |
-| 5     | Roll to bale          | Dyeing sent out, jobwork balance, cutting to packing, bales, towel stock, trace screen                           |
-| 6     | Sales                 | Orders, dispatch, invoice and gate pass, buyers, returns and notes on both sides                                 |
-| 7     | People                | Attendance, wages, defect cuts, advances, targets, tasks, performance                                            |
-| 8     | Group                 | Group view, sale and jobwork between companies, price list, material loans                                       |
-| 9     | Control and insight   | Jobwork control, loom spec control, stock planning, monthly report, report library, WhatsApp summary, Home       |
-| 10    | Other mill types      | Sizing, trading, own TFO and dye house, weaving, warping and stitching sent out, work for other parties          |
+| Phase | Name                  | Contents                                                                                                                             |
+| ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 0     | Setup                 | Monorepo, CI, health check. Done                                                                                                     |
+| 1     | Foundation            | Tenants, companies, units, login, roles and scope, modules, rules engine, numbering, audit, languages, app shell                     |
+| 2     | Masters               | Parties, agents, items, products and recipes, machines, shifts, formula library, yield calculator                                    |
+| 3     | Buying and yarn stock | Goods inward with bag lines and tags, lots, stock ledger, yarn stock, documents                                                      |
+| 4     | Yarn to roll          | TFO sent out, warping, loom allocation, weaving entry, loom floor, rolls, phone entry                                                |
+| 5     | Roll to bale          | Dyeing, printing and embroidery sent out, jobwork balance, cutting to packing, bales, towel stock, trace screen                      |
+| 6     | Sales                 | Orders, dispatch, invoice and gate pass, buyers, returns and notes on both sides                                                     |
+| 7     | People                | Attendance, wages, defect cuts, advances, targets, tasks, performance                                                                |
+| 8     | Group                 | Group view, sale and jobwork between companies, price list, material loans                                                           |
+| 9     | Control and insight   | Jobwork control, loom spec control, stock planning, monthly report, report library, WhatsApp summary, Home                           |
+| 10    | Other mill types      | Sizing, trading, own TFO and dye house, own printing and embroidery, weaving, warping and stitching sent out, work for other parties |
 
 ## 25. Open questions
 
@@ -854,6 +888,7 @@ For the owner:
 - Own phones on the floor, or one shared device per shed with a PIN?
 - Do loom numbers repeat per unit, or is each number used once?
 - Does a re-dye keep the dye lot code or get a new one?
+- Printing and embroidery: at which step (roll, cut piece, stitched piece)? Paid per piece, per 1,000 stitches, per colour or per metre? Who gives thread and ink? Is a sample approved before the bulk lot?
 - Should "reserved" lock bales to an order, or only show the number?
 - Should the credit limit stop an invoice?
 - May a supervisor correct an own entry for a short time after approval?
