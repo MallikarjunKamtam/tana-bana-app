@@ -1,6 +1,6 @@
 # System design: textile operations portal
 
-Status: draft 3, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
+Status: draft 4, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
 
 This file is the single design reference for building the product. It was written from the clickable mock (about 45 screens) and the owner's decisions. Where the mock used sample numbers, this file calls them "sample default": they are settings, not fixed rules.
 
@@ -358,6 +358,8 @@ Printing and embroidery use the same send and receive pattern, with these additi
 
 **Orders and dispatch.** Order kinds: towels in bulk, warp beams, yarn, jobwork charges. Order: number, customer, item, ready and ordered quantity, due date, value, state (in making, at risk, ready to dispatch). Plan: pieces still to make, yarn needed, loom days. Dispatch: firm on the invoice, invoice number, customer, order, item, quantity, rate, GST split, freight, transport, truck, e-way bill, and the scanned codes that leave. Output: invoice and gate pass.
 
+**Order enquiry check.** Before an order is accepted: can it be made and packed by the wanted date, from stock and own capacity, and how much must go out on jobwork. Full design in section 7.10.
+
 **Buyer returns and notes.** Inspection per bale: back = good + rework + seconds + scrap. Rework kinds. Credit and debit notes with the party at fault. Cause links the case to the lot codes.
 
 **Buyers.** Kinds, terms, credit limit (only warns today), what they owe, overdue buckets, open orders and returns.
@@ -408,6 +410,93 @@ Fit check for towels across: needed width = (finished width + shrinkage % + selv
 
 Shifts per unit: name, start, end, break minutes, days the unit runs, weekly off, applies from. Checks: at least one shift, at least 1 hour after the break, no overlap, start date today or later.
 
+### 7.10 Order enquiry check (delivery date and capacity)
+
+**Purpose.** A buyer asks for a quantity by a date. Before saying yes, the owner or admin sees: how many days making and packing will take, whether the wanted date is reachable, which step is the bottleneck, how much stock already covers, and how much of the order has to go out on jobwork to meet the date. It is a planning screen: nothing in stock or on the looms changes until the enquiry is confirmed as an order.
+
+**Input.**
+
+- Buyer (optional), wanted date or "in N days", start date (default today).
+- Lines: product, colour, pieces.
+- Switches: use free stock, use work in progress that is not promised, allow jobwork and for which steps, allow an extra shift, allow part delivery.
+- Scope: which own companies and units may take part.
+
+**Step 1. What is already there.** Per line, in this order:
+
+| Source                                        | Counts as                          |
+| --------------------------------------------- | ---------------------------------- |
+| Free packed stock (not reserved, not on hold) | ready today                        |
+| Free pieces in cutting to packing             | ready after the steps still to do  |
+| Free dyed or grey rolls, lots at the dyer     | fabric, less the steps still to do |
+| Free beams on the rack or on a loom           | warp for so many metres            |
+| Free twisted yarn, free yarn in the store     | kg, less the steps still to do     |
+| Yarn on order, with its arrival date          | kg from that date                  |
+
+"Free" means not promised to another order and not on hold. Party material and borrowed material are never used.
+
+**Step 2. What must be made.**
+
+- Pieces to make = ordered − ready today − free work in progress, never below 0.
+- Pieces to start at a step = pieces to make ÷ Π(1 − standard loss of each later step). Seconds count as loss.
+- Fabric metres = pieces to start ÷ towels across × (towel length + hem).
+- Yarn by part (pile, ground, weft) from formula 19. Beams from formula 6 and the usual beam length.
+- Material short = need − free stock − on order. A shortage adds the supplier's lead time, and the TFO time for warp yarn.
+
+**Step 3. Capacity per step and day.**
+
+| Step                                             | Capacity for a day                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Weaving                                          | For each loom that may run the product: formula 12 with the shift hours of that day and the planning efficiency |
+| Warping                                          | Metres a day per machine, from the last months                                                                  |
+| Jobwork step (TFO, dyeing, printing, embroidery) | Days out of that party in the last months, by process and shade, and its kg or pieces a day where set           |
+| Cutting, stitching, checking, packing            | People on the step × pieces per person a day, from the last months; the target when there is no history         |
+
+- **Which looms.** Loom types the product allows, where the fit check passes, in the chosen companies and units. Each loom has a free-from date: when its beam and its booked orders end.
+- **Planning efficiency.** The real average of that loom type on that kind of product over the look-back period, from approved shift sheets. Falls back to the loom type, then to the standard. The screen shows the standard beside it. Stop patterns are inside it (power cuts, beam changes, absences).
+- **Use.** Share of loom time already booked by open orders and by stock plans. Only the free part is offered.
+- **Calendar.** Shifts per unit, weekly off, closed days. An extra shift is a what-if switch.
+- **Changeover.** Hours per loom for knotting, gaiting and a design change, per loom type.
+- **Queue.** Work already waiting at a step is done first, in order of promised date.
+
+**Step 4. Forward plan, day by day.** Each day each step takes the smaller of its free capacity and the work waiting in front of it. A step starts as soon as the first transfer batch (one roll, one lot) has arrived, so the steps overlap. The result is a date per milestone: material ready, first roll, weaving done, back from dyeing, first bale, all packed.
+
+Three cases are worked out:
+
+| Case    | Efficiency and jobwork days used                         |
+| ------- | -------------------------------------------------------- |
+| Best    | Standards                                                |
+| Likely  | Averages of the look-back period                         |
+| Careful | The weaker quarter of the look-back period, late returns |
+
+**Result.**
+
+- Verdict against the wanted date, from the likely case: fits (with the buffer days left), tight (inside the buffer), does not fit.
+- Days needed, date all packed, and the three dates side by side.
+- A bar per step over the days, with the bottleneck step marked (highest load ÷ capacity).
+- Covered from stock: pieces and %. To make: pieces, metres, kg of yarn by part, beams.
+- Material to buy, with the latest day to order.
+- Looms taken, per unit and type, and their share of free loom time.
+- Other orders that slip if these looms are taken, with days of delay each.
+- Every number used, with its source (setting, average of the last N days, standard). A number can be changed for a what-if; this does not change the setting.
+
+**Own work and jobwork split.**
+
+- Own possible by the date = pieces the plan packs by the wanted date with own capacity only.
+- Shortfall = pieces to make − own possible. It is turned into the quantity to send out at the bottleneck step: metres of weaving, pieces of stitching, and so on.
+- Who can take it, in this order: own sister companies with free capacity, then outside parties, ranked by score, free capacity, days out and rate. Only steps the setup allows to be sent out, or that an admin allows for this order.
+- A jobwork part has its own time line: send, work at the party's rate a day, return, receiving check. It joins the own flow at the next step.
+- Shown per option: pieces own and pieces out, date all packed, extra cost a piece against own making cost, effect on the margin at the quoted rate (rupees only for admin and super admin).
+- Other ways to fit, each with its new date: more looms (with the orders that slip), an extra shift, part delivery (so many pieces by the date, the rest by a second date).
+
+**Enquiry record.**
+
+- States: draft, quoted (promised date and rate), won (becomes a sales order), lost, expired.
+- A quoted enquiry can hold capacity and stock for some days, so two enquiries do not promise the same looms. The hold ends by itself.
+- When won: stock is reserved, the loom plan and the jobwork quantities become tasks and draft entries, and the plan is kept beside the order. Later the order screen shows plan against actual per step.
+- The inputs and the numbers used are stored with the enquiry, so a quote can be explained later.
+
+**Limits of the first version.** It is a calculator, not an optimiser: it proposes looms and a split, the user changes them. Forecast quality depends on approved shift sheets and jobwork receipts. With little history it says so and uses standards.
+
 ## 8. Rules and settings
 
 ### 8.1 How a rule works
@@ -422,41 +511,48 @@ Shifts per unit: name, start, end, break minutes, days the unit runs, weekly off
 
 All values are sample defaults.
 
-| Setting                          | Sample default                                                                                                         | Edited by          |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Process loss, standard and limit | TFO 1.0/1.5, warping 0.4/0.5, weaving 2.2/2.5, dyeing 1.5/2.0, cutting 0.5/0.6, stitching 0.5/0.7, seconds 1.8/2.0 (%) | super admin, admin |
-| Tolerance, actual vs expected    | beam 2%, weight 2%, pieces 1%, GSM 3%, loom output 10%                                                                 | super admin, admin |
-| Jobwork loss limit               | from the process loss; overrides by party, count, shade                                                                | super admin, admin |
-| Damage and defect limits         | per process, for example damaged cones 0.5%, pieces short 0; rejected and short pieces for printing and embroidery     | super admin, admin |
-| Jobwork rate basis               | per party, process and design: per kg, per metre, per piece, per 1,000 stitches, per colour or screen                  | super admin, admin |
-| Waste to return                  | % and rate per kg per process                                                                                          | super admin, admin |
-| Payment hold per flag            | basis, amount, cap, who releases (section 10)                                                                          | super admin, admin |
-| Who may accept over the limit    | inside the limit: gate supervisor; a little over: admin; more: super admin                                             | super admin, admin |
-| Wage cut per defect              | rupees per piece per defect, caps (section 10)                                                                         | super admin, admin |
-| Returnables                      | value, shortage allowed, charge per kind                                                                               | super admin, admin |
-| Flag rules                       | on or off, and the level that raises each flag                                                                         | super admin, admin |
-| Price rule between companies     | per kind of goods: at cost, cost + %, market                                                                           | super admin, admin |
-| Price list line                  | rate per item and pair of companies, with valid from                                                                   | named approver     |
-| Approvers between companies      | loan, different quality back, settle by invoice, price change                                                          | super admin, admin |
-| Price warnings                   | away from list 1%, away from outside price 8%                                                                          | super admin, admin |
-| Advance rules                    | limit, service time, minimum take-home, cap (section 10)                                                               | super admin, admin |
-| Stock planning rules             | cover days, lead times, safety days (section 11)                                                                       | super admin, admin |
-| Looms per weaver                 | normal 2, most 3 or 4, points lost per extra loom, by loom type and design                                             | super admin, admin |
-| Shifts per unit                  | 2 shifts of 8 hours                                                                                                    | super admin, admin |
-| Shift change-over, weekly off    | 1st of the month; by turn                                                                                              | super admin, admin |
-| Targets by job, limits           | per job per day                                                                                                        | super admin, admin |
-| Score weights                    | output 40, quality 30, attendance 20, loom efficiency 10                                                               | super admin        |
-| Spec tolerance per product       | weight 3%, GSM 3%, length 1 cm, width 1 cm, picks 1                                                                    | super admin, admin |
-| Towels across                    | 1, per product and loom type, counts from the next beam                                                                | super admin, admin |
-| Towel weight shown as            | GSM (default) or grams per piece; one choice for the whole tenant                                                      | super admin, admin |
-| Standard rates per product       | counts from the next entry                                                                                             | super admin, admin |
-| Loom type standards              | rpm, efficiency, reed space per loom type                                                                              | super admin, admin |
-| Stop reasons, defect reasons     | lists                                                                                                                  | super admin, admin |
-| Minimum stock, packing, spares   | per item                                                                                                               | super admin, admin |
-| Lot code and paper number format | prefix, month style, digits, reset period                                                                              | super admin        |
-| Modules, processes, loom types   | from registration                                                                                                      | super admin        |
-| WhatsApp permissions, schedules  | section 13                                                                                                             | super admin, admin |
-| Languages on or off              | English always on                                                                                                      | super admin, admin |
+| Setting                            | Sample default                                                                                                         | Edited by          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Process loss, standard and limit   | TFO 1.0/1.5, warping 0.4/0.5, weaving 2.2/2.5, dyeing 1.5/2.0, cutting 0.5/0.6, stitching 0.5/0.7, seconds 1.8/2.0 (%) | super admin, admin |
+| Tolerance, actual vs expected      | beam 2%, weight 2%, pieces 1%, GSM 3%, loom output 10%                                                                 | super admin, admin |
+| Jobwork loss limit                 | from the process loss; overrides by party, count, shade                                                                | super admin, admin |
+| Damage and defect limits           | per process, for example damaged cones 0.5%, pieces short 0; rejected and short pieces for printing and embroidery     | super admin, admin |
+| Jobwork rate basis                 | per party, process and design: per kg, per metre, per piece, per 1,000 stitches, per colour or screen                  | super admin, admin |
+| Waste to return                    | % and rate per kg per process                                                                                          | super admin, admin |
+| Payment hold per flag              | basis, amount, cap, who releases (section 10)                                                                          | super admin, admin |
+| Who may accept over the limit      | inside the limit: gate supervisor; a little over: admin; more: super admin                                             | super admin, admin |
+| Wage cut per defect                | rupees per piece per defect, caps (section 10)                                                                         | super admin, admin |
+| Returnables                        | value, shortage allowed, charge per kind                                                                               | super admin, admin |
+| Flag rules                         | on or off, and the level that raises each flag                                                                         | super admin, admin |
+| Price rule between companies       | per kind of goods: at cost, cost + %, market                                                                           | super admin, admin |
+| Price list line                    | rate per item and pair of companies, with valid from                                                                   | named approver     |
+| Approvers between companies        | loan, different quality back, settle by invoice, price change                                                          | super admin, admin |
+| Price warnings                     | away from list 1%, away from outside price 8%                                                                          | super admin, admin |
+| Advance rules                      | limit, service time, minimum take-home, cap (section 10)                                                               | super admin, admin |
+| Stock planning rules               | cover days, lead times, safety days (section 11)                                                                       | super admin, admin |
+| Enquiry check: planning efficiency | average of the last 90 days; options: standard, last 30 days, last 90 days, the lower of two                           | super admin, admin |
+| Enquiry check: buffer and "tight"  | 2 days of buffer before the wanted date                                                                                | super admin, admin |
+| Enquiry check: changeover          | hours per loom type for knotting, gaiting, design change                                                               | super admin, admin |
+| Enquiry check: transfer batch      | one roll or one lot before the next step starts                                                                        | super admin, admin |
+| Enquiry check: loom share          | most free loom time one order may take, in %                                                                           | super admin, admin |
+| Enquiry check: capacity hold       | days a quoted enquiry holds looms and stock                                                                            | super admin, admin |
+| Jobworker capacity                 | kg, metres or pieces a day per party and process                                                                       | super admin, admin |
+| Looms per weaver                   | normal 2, most 3 or 4, points lost per extra loom, by loom type and design                                             | super admin, admin |
+| Shifts per unit                    | 2 shifts of 8 hours                                                                                                    | super admin, admin |
+| Shift change-over, weekly off      | 1st of the month; by turn                                                                                              | super admin, admin |
+| Targets by job, limits             | per job per day                                                                                                        | super admin, admin |
+| Score weights                      | output 40, quality 30, attendance 20, loom efficiency 10                                                               | super admin        |
+| Spec tolerance per product         | weight 3%, GSM 3%, length 1 cm, width 1 cm, picks 1                                                                    | super admin, admin |
+| Towels across                      | 1, per product and loom type, counts from the next beam                                                                | super admin, admin |
+| Towel weight shown as              | GSM (default) or grams per piece; one choice for the whole tenant                                                      | super admin, admin |
+| Standard rates per product         | counts from the next entry                                                                                             | super admin, admin |
+| Loom type standards                | rpm, efficiency, reed space per loom type                                                                              | super admin, admin |
+| Stop reasons, defect reasons       | lists                                                                                                                  | super admin, admin |
+| Minimum stock, packing, spares     | per item                                                                                                               | super admin, admin |
+| Lot code and paper number format   | prefix, month style, digits, reset period                                                                              | super admin        |
+| Modules, processes, loom types     | from registration                                                                                                      | super admin        |
+| WhatsApp permissions, schedules    | section 13                                                                                                             | super admin, admin |
+| Languages on or off                | English always on                                                                                                      | super admin, admin |
 
 ## 9. Formulas
 
@@ -698,7 +794,8 @@ Each module owns its tables and exposes a service. Other modules call the servic
 | `group`         | sale, jobwork and loans between own companies, price list                 |
 | `people`        | employees, attendance, wages, advances, targets, tasks, performance       |
 | `trace`         | the journey of a code, both ways                                          |
-| `reports`       | dashboards, monthly report, report builder, planning                      |
+| `planning`      | stock planning, order enquiry check, capacity profile, capacity holds     |
+| `reports`       | dashboards, monthly report, report builder                                |
 | `documents`     | attachments, missing papers                                               |
 | `notifications` | WhatsApp summary, schedules, log, reminders                               |
 | `audit`         | change log                                                                |
@@ -767,23 +864,23 @@ Quantities: `numeric(14,3)` for kg and metres, integer for pieces, bags and cone
 
 ### 16.8 Table groups
 
-| Group        | Tables (first cut)                                                                                                                                                                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Platform     | `tenant`, `company`, `unit`, `module_state`, `setup_answer`, `setup_change`                                                                                                                                                                        |
-| Auth         | `user`, `membership`, `role`, `role_permission`, `user_scope`, `session`, `otp`                                                                                                                                                                    |
-| Masters      | `party`, `party_role`, `agent_terms`, `item`, `product`, `recipe`, `process`, `route_step`, `design`, `machine`, `machine_move`, `shift_set`, `reason`                                                                                             |
-| Rules        | `rule_set`, `number_series`                                                                                                                                                                                                                        |
-| Stock        | `lot`, `lot_link`, `lot_event`, `place`, `stock_move`, `stock_balance`, `stock_count`                                                                                                                                                              |
-| Purchase     | `inward`, `inward_bag_line`, `inward_reject`, `purchase_order`, `supplier_return`                                                                                                                                                                  |
-| Jobwork      | `jw_out`, `jw_out_line`, `jw_in`, `jw_check`, `jw_flag`, `jw_case`, `jw_returnable_move`, `party_order`, `party_design`, `party_delivery`                                                                                                          |
-| Production   | `beam`, `beam_yarn_line`, `loom_run`, `loom_allocation`, `shift_sheet`, `shift_row`, `stoppage`, `roll`, `roll_inspection`, `spec_sample`, `spec_change_order`, `cut_entry`, `stitch_entry`, `check_entry`, `bale`, `bale_source`, `stitch_defect` |
-| Sales        | `sales_order`, `sales_order_line`, `dispatch`, `dispatch_line`, `dispatch_lot`, `invoice`, `gate_pass`, `buyer_return`, `buyer_return_line`                                                                                                        |
-| Finance      | `party_account`, `party_ledger`, `note`, `payment_hold`, `freight_charge`, `commission`, `setoff_batch`                                                                                                                                            |
-| Group        | `ic_entry`, `ic_price_rule`, `ic_price_line`, `material_loan`, `loan_return`                                                                                                                                                                       |
-| People       | `employee`, `attendance`, `wage_rate`, `wage_run`, `wage_line`, `advance`, `advance_plan_line`, `kharchi`, `employee_ledger`, `target`, `task`, `score`                                                                                            |
-| Documents    | `attachment`, `attachment_link`, `expected_paper`                                                                                                                                                                                                  |
-| Notification | `wa_recipient`, `wa_schedule`, `wa_message`, `saved_report`                                                                                                                                                                                        |
-| Audit        | `audit_log`, `outbox`                                                                                                                                                                                                                              |
+| Group        | Tables (first cut)                                                                                                                                                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform     | `tenant`, `company`, `unit`, `module_state`, `setup_answer`, `setup_change`                                                                                                                                                                                   |
+| Auth         | `user`, `membership`, `role`, `role_permission`, `user_scope`, `session`, `otp`                                                                                                                                                                               |
+| Masters      | `party`, `party_role`, `agent_terms`, `item`, `product`, `recipe`, `process`, `route_step`, `design`, `machine`, `machine_move`, `shift_set`, `reason`                                                                                                        |
+| Rules        | `rule_set`, `number_series`                                                                                                                                                                                                                                   |
+| Stock        | `lot`, `lot_link`, `lot_event`, `place`, `stock_move`, `stock_balance`, `stock_count`                                                                                                                                                                         |
+| Purchase     | `inward`, `inward_bag_line`, `inward_reject`, `purchase_order`, `supplier_return`                                                                                                                                                                             |
+| Jobwork      | `jw_out`, `jw_out_line`, `jw_in`, `jw_check`, `jw_flag`, `jw_case`, `jw_returnable_move`, `party_order`, `party_design`, `party_delivery`                                                                                                                     |
+| Production   | `beam`, `beam_yarn_line`, `loom_run`, `loom_allocation`, `shift_sheet`, `shift_row`, `stoppage`, `roll`, `roll_inspection`, `spec_sample`, `spec_change_order`, `cut_entry`, `stitch_entry`, `check_entry`, `bale`, `bale_source`, `stitch_defect`            |
+| Sales        | `sales_order`, `sales_order_line`, `dispatch`, `dispatch_line`, `dispatch_lot`, `invoice`, `gate_pass`, `buyer_return`, `buyer_return_line`, `enquiry`, `enquiry_line`, `enquiry_plan`, `capacity_hold`, `capacity_profile`, `party_capacity`, `calendar_day` |
+| Finance      | `party_account`, `party_ledger`, `note`, `payment_hold`, `freight_charge`, `commission`, `setoff_batch`                                                                                                                                                       |
+| Group        | `ic_entry`, `ic_price_rule`, `ic_price_line`, `material_loan`, `loan_return`                                                                                                                                                                                  |
+| People       | `employee`, `attendance`, `wage_rate`, `wage_run`, `wage_line`, `advance`, `advance_plan_line`, `kharchi`, `employee_ledger`, `target`, `task`, `score`                                                                                                       |
+| Documents    | `attachment`, `attachment_link`, `expected_paper`                                                                                                                                                                                                             |
+| Notification | `wa_recipient`, `wa_schedule`, `wa_message`, `saved_report`                                                                                                                                                                                                   |
+| Audit        | `audit_log`, `outbox`                                                                                                                                                                                                                                         |
 
 ## 17. API
 
@@ -809,16 +906,18 @@ Quantities: `numeric(14,3)` for kg and metres, integer for pieces, bags and cone
 
 ## 19. Background jobs
 
-| Job                   | When                                   | What                                             |
-| --------------------- | -------------------------------------- | ------------------------------------------------ |
-| WhatsApp schedule     | per schedule row                       | Build the summary, send, log                     |
-| Flags and reminders   | after related writes, and nightly      | Late jobwork lots, loss over limit, low stock    |
-| Monthly report        | 1st of the month, early morning        | Freeze figures of the month before, make the PDF |
-| Wage run draft        | daily                                  | Recompute the draft from approved entries        |
-| Stock planning        | nightly and after sales or stock moves | Cover days, order-by dates, advice               |
-| Scheduled reports     | per saved report                       | PDF or Excel to the recipients                   |
-| PDF and tag rendering | on demand                              | Invoices, tags, statements                       |
-| Balance check         | nightly                                | Rebuild balances from the ledger and compare     |
+| Job                   | When                                   | What                                                                                            |
+| --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| WhatsApp schedule     | per schedule row                       | Build the summary, send, log                                                                    |
+| Flags and reminders   | after related writes, and nightly      | Late jobwork lots, loss over limit, low stock                                                   |
+| Monthly report        | 1st of the month, early morning        | Freeze figures of the month before, make the PDF                                                |
+| Wage run draft        | daily                                  | Recompute the draft from approved entries                                                       |
+| Stock planning        | nightly and after sales or stock moves | Cover days, order-by dates, advice                                                              |
+| Capacity profile      | nightly                                | Real efficiency per loom type and product kind, pieces per person a day, days out per jobworker |
+| Capacity holds        | hourly                                 | End holds of quoted enquiries that ran out                                                      |
+| Scheduled reports     | per saved report                       | PDF or Excel to the recipients                                                                  |
+| PDF and tag rendering | on demand                              | Invoices, tags, statements                                                                      |
+| Balance check         | nightly                                | Rebuild balances from the ledger and compare                                                    |
 
 Schedules live in the database and are registered as repeatable jobs. Every job is safe to run twice.
 
@@ -849,12 +948,12 @@ Schedules live in the database and are registered as repeatable jobs. Every job 
 
 ## 23. Testing
 
-| Level       | Tool       | What                                                                                     |
-| ----------- | ---------- | ---------------------------------------------------------------------------------------- |
-| Unit        | Vitest     | Formulas, rule lookup, wage and deduction maths, number series                           |
-| Integration | Vitest     | API modules against a real PostgreSQL: ledger closes, locks, row-level security          |
-| End to end  | Playwright | The main journeys: yarn inward to dispatch, and trace of the dispatched bale             |
-| Invariants  | Vitest     | Lot balance closes; holds never exceed the bill; shift minutes add up; no negative stock |
+| Level       | Tool       | What                                                                                                                                                               |
+| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit        | Vitest     | Formulas, rule lookup, wage and deduction maths, number series                                                                                                     |
+| Integration | Vitest     | API modules against a real PostgreSQL: ledger closes, locks, row-level security                                                                                    |
+| End to end  | Playwright | The main journeys: yarn inward to dispatch, and trace of the dispatched bale                                                                                       |
+| Invariants  | Vitest     | Lot balance closes; holds never exceed the bill; shift minutes add up; no negative stock; an enquiry plan never uses more than the free capacity or the free stock |
 
 A seed script builds a sample tenant with three companies, so every screen has data in development.
 
@@ -875,7 +974,7 @@ Each phase ends with something a mill can use.
 | 6     | Sales                 | Orders, dispatch, invoice and gate pass, buyers, returns and notes on both sides                                                     |
 | 7     | People                | Attendance, wages, defect cuts, advances, targets, tasks, performance                                                                |
 | 8     | Group                 | Group view, sale and jobwork between companies, price list, material loans                                                           |
-| 9     | Control and insight   | Jobwork control, loom spec control, stock planning, monthly report, report library, WhatsApp summary, Home                           |
+| 9     | Control and insight   | Jobwork control, loom spec control, stock planning, order enquiry check, monthly report, report library, WhatsApp summary, Home      |
 | 10    | Other mill types      | Sizing, trading, own TFO and dye house, own printing and embroidery, weaving, warping and stitching sent out, work for other parties |
 
 ## 25. Open questions
@@ -894,6 +993,7 @@ For the owner:
 - Printing and embroidery: at which step (roll, cut piece, stitched piece)? Paid per piece, per 1,000 stitches, per colour or per metre? Who gives thread and ink? Is a sample approved before the bulk lot?
 - Should "reserved" lock bales to an order, or only show the number?
 - Should the credit limit stop an invoice?
+- Order enquiry check: how many days of history should set the planning efficiency? May one order take all free looms? Should a quote hold looms and stock, and for how long?
 - May a supervisor correct an own entry for a short time after approval?
 - One sample per loom per shift, or two for party orders?
 - Are piece wages paid weekly or at month end?
