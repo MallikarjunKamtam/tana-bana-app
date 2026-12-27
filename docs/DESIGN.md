@@ -1,6 +1,6 @@
 # System design: textile operations portal
 
-Status: draft 4, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
+Status: draft 5, 27 Dec 2026. Working name `tana-bana-app`. The product name and the domain are not final, so no product name is used in code.
 
 This file is the single design reference for building the product. It was written from the clickable mock (about 45 screens) and the owner's decisions. Where the mock used sample numbers, this file calls them "sample default": they are settings, not fixed rules.
 
@@ -243,9 +243,45 @@ A sale, a jobwork or a loan between own companies attaches to the same code as a
 
 ### 6.4 Trace screen
 
-Type or scan a code. Views: whole journey, back to raw yarn, forward to customer. Each step shows stage, code, date and time, place, person and role, facts, remark and a warning flag. Extra cards: what else is inside (pile beam, ground beam, weft lot), weight along the way, expected against actual, everything made from this yarn lot, related documents. Output: print, PDF, Excel.
+Type or scan a code. Views: whole journey, back to raw yarn, forward to customer. Each step shows stage, code, date and time, place, person and role, facts, remark and a warning flag. Extra cards: the stage by stage account with yarn left and why (section 6.5), what else is inside (pile beam, ground beam, weft lot), weight along the way, expected against actual, everything made from this yarn lot, related documents. Output: print, PDF, Excel.
 
 A code of a company the user may not open shows only: "This code belongs to a company you cannot open."
+
+### 6.5 Stage by stage account (end to end)
+
+The trace does not only list the steps. For the traced batch it accounts for every kg, metre and piece at every stage: how much went in, what was done, how much came out, how much was lost, how much is still there and why.
+
+One row per stage the batch passed, in route order (yarn store, TFO, twisted yarn, warping, weaving, dyeing, printing, cutting, stitching, embroidery, checking, packing, dispatch):
+
+| Column        | Content                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Went in       | Quantity in the unit of that stage (kg, metres, pieces), with counts of bags, beams, rolls |
+| Came out good | Quantity passed to the next stage                                                          |
+| Loss          | Loss, waste, seconds or rejects, against the standard and the limit of that stage          |
+| Other         | Returned, sold, lent, given for party work                                                 |
+| Still here    | Not yet moved on, with the reason, days waiting and what happens next                      |
+| Unexplained   | What is needed to close the row. Red when not zero above the tolerance                     |
+| What was done | The entries of the stage: code, date, place or party, people, machine or loom, shifts      |
+| Days          | Days spent in the stage                                                                    |
+
+Rules:
+
+- Every row must close: in = out good + loss + other + still here + unexplained.
+- Units change between stages (kg to metres to pieces). The row shows the conversion used, with its formula number.
+- Summary on top: from N kg of yarn, N m woven, N pieces cut, N good pieces packed, N dispatched; what is still inside the mill and where; total loss against the standard yield (formulas 18 to 20).
+- It works from any code. From a yarn lot it runs forward over everything made from it. From a roll, dye lot or bale it shows the share of that item at every earlier stage and what happened after it. Where a stage also held other batches (a dye lot of several rolls, a bale of two rolls), the share is worked out from the link quantities and said clearly.
+- Supervisors see quantities, not values.
+
+**Yarn left and why.** The first stages of the account, per yarn lot behind the code:
+
+- Left = not yet fabric: in the store (full, opened and light bags), on hold, at the TFO party, twisted and waiting for warping, on beams on the rack, on beams on a loom (metres left turned into kg), lent to another own company.
+- Gone: woven into fabric, loss per step against standard and limit, returned to the supplier, sold, stock count difference, unexplained.
+- Every "left" line has a reason. Most come from the data: waiting to come back from TFO with its due date, waiting for a warping slot, beam on loom N with metres left, beam on the rack with no loom planned, on hold under a claim, too little for a beam, order finished and no plan for this count and colour, kept for an order, lent until a date.
+- A leftover older than a set number of days with no reason from the data asks for a written one: a reason from a list plus a remark, by the store keeper or an admin.
+- Should-use check: from the good pieces made out of the lot, formula 19 gives the yarn that should have been used. Shown: should use, actual, difference, and the step that explains it.
+- Advice per lot: use first (oldest lot of this count), can make about N towels of a product (formula 18), or sell, return, lend.
+
+Technical: the account is not stored. It is a query over the stock ledger (moves by kind per lot and place), the lot links (with quantities) and the process entries. For this to work every move has a kind (issue, receive, loss, waste, seconds, reject, return, sale, loan, count difference) and every link carries the quantity that passed.
 
 ## 7. Functional design by area
 
@@ -549,6 +585,8 @@ All values are sample defaults.
 | Loom type standards                | rpm, efficiency, reed space per loom type                                                                              | super admin, admin |
 | Stop reasons, defect reasons       | lists                                                                                                                  | super admin, admin |
 | Minimum stock, packing, spares     | per item                                                                                                               | super admin, admin |
+| Leftover reasons                   | list of reasons; a written reason is asked after 30 days; "too little for a beam" below a set kg                       | super admin, admin |
+| Account tolerance                  | how far a stage may be from closing before "unexplained" turns red                                                     | super admin, admin |
 | Lot code and paper number format   | prefix, month style, digits, reset period                                                                              | super admin        |
 | Modules, processes, loom types     | from registration                                                                                                      | super admin        |
 | WhatsApp permissions, schedules    | section 13                                                                                                             | super admin, admin |
@@ -778,28 +816,28 @@ Planned packages when the need comes: `packages/ui` (shared components), `packag
 
 Each module owns its tables and exposes a service. Other modules call the service, never the tables.
 
-| Module          | Owns                                                                      |
-| --------------- | ------------------------------------------------------------------------- |
-| `platform`      | tenants, companies, units, registration, modules on or off                |
-| `auth`          | login, sessions, users, roles, scopes                                     |
-| `rules`         | all settings with scope and valid from                                    |
-| `numbering`     | lot codes and paper numbers                                               |
-| `masters`       | parties, agents, items, products, recipes, machines, shifts               |
-| `stock`         | lots, lot links, stock ledger, places, balances, holds                    |
-| `purchase`      | goods inward, supplier returns                                            |
-| `jobwork`       | sent out, received, balance, control, cases, work for other parties       |
-| `production`    | warping, loom allocation, shift sheets, stoppages, rolls, spec, finishing |
-| `sales`         | orders, dispatch, invoices, buyer returns                                 |
-| `finance`       | party ledger, notes, holds, freight, commission, set-off                  |
-| `group`         | sale, jobwork and loans between own companies, price list                 |
-| `people`        | employees, attendance, wages, advances, targets, tasks, performance       |
-| `trace`         | the journey of a code, both ways                                          |
-| `planning`      | stock planning, order enquiry check, capacity profile, capacity holds     |
-| `reports`       | dashboards, monthly report, report builder                                |
-| `documents`     | attachments, missing papers                                               |
-| `notifications` | WhatsApp summary, schedules, log, reminders                               |
-| `audit`         | change log                                                                |
-| `calc`          | formulas (thin wrapper over `packages/shared`)                            |
+| Module          | Owns                                                                           |
+| --------------- | ------------------------------------------------------------------------------ |
+| `platform`      | tenants, companies, units, registration, modules on or off                     |
+| `auth`          | login, sessions, users, roles, scopes                                          |
+| `rules`         | all settings with scope and valid from                                         |
+| `numbering`     | lot codes and paper numbers                                                    |
+| `masters`       | parties, agents, items, products, recipes, machines, shifts                    |
+| `stock`         | lots, lot links, stock ledger, places, balances, holds                         |
+| `purchase`      | goods inward, supplier returns                                                 |
+| `jobwork`       | sent out, received, balance, control, cases, work for other parties            |
+| `production`    | warping, loom allocation, shift sheets, stoppages, rolls, spec, finishing      |
+| `sales`         | orders, dispatch, invoices, buyer returns                                      |
+| `finance`       | party ledger, notes, holds, freight, commission, set-off                       |
+| `group`         | sale, jobwork and loans between own companies, price list                      |
+| `people`        | employees, attendance, wages, advances, targets, tasks, performance            |
+| `trace`         | the journey of a code both ways, the stage by stage account, yarn left and why |
+| `planning`      | stock planning, order enquiry check, capacity profile, capacity holds          |
+| `reports`       | dashboards, monthly report, report builder                                     |
+| `documents`     | attachments, missing papers                                                    |
+| `notifications` | WhatsApp summary, schedules, log, reminders                                    |
+| `audit`         | change log                                                                     |
+| `calc`          | formulas (thin wrapper over `packages/shared`)                                 |
 
 ## 16. Data model
 
@@ -831,6 +869,7 @@ Quantities: `numeric(14,3)` for kg and metres, integer for pieces, bags and cone
 
 - `lot`: `code` (unique per tenant), `kind` (yarn, twisted, beam, roll, dye lot, bale, party yarn, trade lot), `item_id`, `owner_company_id`, `made_at_unit_id`, `made_by_record` (type and id), attributes (count, colour, mill, kind of beam, size, grade), `on_hold`, `hold_reason`.
 - `lot_link`: `from_lot_id`, `to_lot_id`, quantity, unit, the process record that made the link. It is a graph: many to many. Trace back and forward are recursive queries on this table.
+- `lot_note`: a written reason for stock that is left (lot, place, reason from the list, remark, who, when).
 - `lot_event`: every step on a code that is not a link: sent to jobwork, received, moved, sold to own company, lent, returned, claimed, put on hold. This is what the trace screen lists, joined with the links.
 
 ### 16.4 Stock ledger
@@ -870,7 +909,7 @@ Quantities: `numeric(14,3)` for kg and metres, integer for pieces, bags and cone
 | Auth         | `user`, `membership`, `role`, `role_permission`, `user_scope`, `session`, `otp`                                                                                                                                                                               |
 | Masters      | `party`, `party_role`, `agent_terms`, `item`, `product`, `recipe`, `process`, `route_step`, `design`, `machine`, `machine_move`, `shift_set`, `reason`                                                                                                        |
 | Rules        | `rule_set`, `number_series`                                                                                                                                                                                                                                   |
-| Stock        | `lot`, `lot_link`, `lot_event`, `place`, `stock_move`, `stock_balance`, `stock_count`                                                                                                                                                                         |
+| Stock        | `lot`, `lot_link`, `lot_event`, `place`, `stock_move`, `stock_balance`, `stock_count`, `lot_note`                                                                                                                                                             |
 | Purchase     | `inward`, `inward_bag_line`, `inward_reject`, `purchase_order`, `supplier_return`                                                                                                                                                                             |
 | Jobwork      | `jw_out`, `jw_out_line`, `jw_in`, `jw_check`, `jw_flag`, `jw_case`, `jw_returnable_move`, `party_order`, `party_design`, `party_delivery`                                                                                                                     |
 | Production   | `beam`, `beam_yarn_line`, `loom_run`, `loom_allocation`, `shift_sheet`, `shift_row`, `stoppage`, `roll`, `roll_inspection`, `spec_sample`, `spec_change_order`, `cut_entry`, `stitch_entry`, `check_entry`, `bale`, `bale_source`, `stitch_defect`            |
@@ -948,12 +987,12 @@ Schedules live in the database and are registered as repeatable jobs. Every job 
 
 ## 23. Testing
 
-| Level       | Tool       | What                                                                                                                                                               |
-| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit        | Vitest     | Formulas, rule lookup, wage and deduction maths, number series                                                                                                     |
-| Integration | Vitest     | API modules against a real PostgreSQL: ledger closes, locks, row-level security                                                                                    |
-| End to end  | Playwright | The main journeys: yarn inward to dispatch, and trace of the dispatched bale                                                                                       |
-| Invariants  | Vitest     | Lot balance closes; holds never exceed the bill; shift minutes add up; no negative stock; an enquiry plan never uses more than the free capacity or the free stock |
+| Level       | Tool       | What                                                                                                                                                                                                                               |
+| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Vitest     | Formulas, rule lookup, wage and deduction maths, number series                                                                                                                                                                     |
+| Integration | Vitest     | API modules against a real PostgreSQL: ledger closes, locks, row-level security                                                                                                                                                    |
+| End to end  | Playwright | The main journeys: yarn inward to dispatch, and trace of the dispatched bale                                                                                                                                                       |
+| Invariants  | Vitest     | Lot balance closes; the stage account closes at every stage for every seeded batch; holds never exceed the bill; shift minutes add up; no negative stock; an enquiry plan never uses more than the free capacity or the free stock |
 
 A seed script builds a sample tenant with three companies, so every screen has data in development.
 
