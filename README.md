@@ -2,7 +2,7 @@
 
 Working name: `tana-bana-app`. The product name and domain are not final, so no product name is used in the code. Packages use the neutral scope `@app/*`.
 
-This commit is project setup only. There is no product code yet.
+This repo is project setup only. There is no product code yet. The full design is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## What is inside
 
