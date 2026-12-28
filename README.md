@@ -2,7 +2,7 @@
 
 Working name: `tana-bana-app`. The product name and domain are not final, so no product name is used in the code. Packages use the neutral scope `@app/*`.
 
-This repo is project setup only. There is no product code yet. The full design is in [docs/DESIGN.md](docs/DESIGN.md).
+This repo is project setup only. There is no product code yet. The full design is in [docs/DESIGN.md](docs/DESIGN.md). The clickable mock of the screens is in [design/mock](design/mock): open `design/mock/index.html` in a browser.
 
 ## What is inside
 

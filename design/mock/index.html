@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yemul Textiles mock</title>
+<link rel="stylesheet" href="assets/app.css">
+<script>
+/* theme before the first paint: link (?theme=dark or light), then the saved choice, then the system setting */
+(function () {
+  var t = null, m = /[?&]theme=(dark|light)\b/.exec(location.hash);
+  try { t = localStorage.getItem('tb-theme'); } catch (e) {}
+  if (m) { t = m[1]; try { localStorage.setItem('tb-theme', t); } catch (e) {} }
+  if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+</head>
+<body class="notes-on">
+<div id="app"></div>
+<noscript>These mock screens need JavaScript. Open this file in Chrome, Safari or Edge.</noscript>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/weight.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/i18n-words.js"></script>
+<script src="assets/modules.js"></script>
+<script src="assets/calc.js"></script>
+<script src="assets/purchase.js"></script>
+<script src="assets/loomspec.js"></script>
+<script src="assets/jobwork.js"></script>
+<script src="assets/stock.js"></script>
+<script src="assets/notify.js"></script>
+<script src="assets/group.js"></script>
+<script src="assets/advances.js"></script>
+<script src="assets/lot-acct.js"></script>
+<script src="assets/lot-acct-view.js"></script>
+<script src="assets/capacity.js"></script>
+
+<!-- one file per screen -->
+<script src="screens/home.js"></script>
+<script src="screens/group.js"></script>
+<script src="screens/inter-company.js"></script>
+<script src="screens/loans.js"></script>
+<script src="screens/trace.js"></script>
+<script src="screens/calc.js"></script>
+<script src="screens/start.js"></script>
+<script src="screens/inward.js"></script>
+<script src="screens/yarn-stock.js"></script>
+<script src="screens/stores.js"></script>
+<script src="screens/returns.js"></script>
+<script src="screens/documents.js"></script>
+<script src="screens/jw-tfo.js"></script>
+<script src="screens/jw-dye.js"></script>
+<script src="screens/jw-ledger.js"></script>
+<script src="screens/jw-control.js"></script>
+<script src="screens/jw-in.js"></script>
+<script src="screens/warping.js"></script>
+<script src="screens/looms.js"></script>
+<script src="screens/loom-allot.js"></script>
+<script src="screens/loom-spec.js"></script>
+<script src="screens/weaving.js"></script>
+<script src="screens/rolls.js"></script>
+<script src="screens/finishing.js"></script>
+<script src="screens/towel-stock.js"></script>
+<script src="screens/stock-plan.js"></script>
+<script src="screens/sales.js"></script>
+<script src="screens/enquiry.js"></script>
+<script src="screens/buyer-returns.js"></script>
+<script src="screens/employees.js"></script>
+<script src="screens/targets.js"></script>
+<script src="screens/performance.js"></script>
+<script src="screens/advances.js"></script>
+<script src="screens/monthly.js"></script>
+<script src="screens/reports.js"></script>
+<script src="screens/wa-summary.js"></script>
+<script src="screens/products.js"></script>
+<script src="screens/machines.js"></script>
+<script src="screens/parties.js"></script>
+<script src="screens/buyers.js"></script>
+<script src="screens/suppliers.js"></script>
+<script src="screens/users.js"></script>
+<script src="screens/languages.js"></script>
+<script src="screens/phone.js"></script>
+<script src="screens/register.js"></script>
+<script src="screens/modules.js"></script>
+
+<script>TB.start();</script>
+</body>
+</html>
