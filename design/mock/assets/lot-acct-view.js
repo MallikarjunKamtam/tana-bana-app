@@ -49,7 +49,7 @@
 
   const row = (s, prev) => {
     const cell = (t, v, sub) => `<div><small>${t}</small><b>${v}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</div>`, joined = s.st === 'roll' && prev && !prev.joins && s.in - prev.good > 0.05;
-    const notes = [joined ? T('From here the weight is whole cloth: {a} kg of this yarn and {b} kg of other lots.', { a: A.nk(prev.good), b: A.nk(s.in - prev.good) }) : '', s.short ? T('{n} pieces came back short from dyeing', { n: s.short }) + (s.claim ? ` ${P.link(s.claim)}` : '') : '', s.mix].filter(Boolean);
+    const notes = [joined ? T('From here the weight is whole cloth: {a} kg of this yarn and {b} kg of other lots.', { a: A.nk(prev.good), b: A.nk(s.in - prev.good) }) : '', s.short ? T('Pieces short after dyeing: {n}', { n: s.short }) + (s.claim ? ` ${P.link(s.claim)}` : '') : '', s.mix].filter(Boolean);
     const lines = s.other.map((x) => `<div class="ac-l"><b>${q(x.q, s.u)}</b><div>${x.t} ${(x.codes || []).map((c) => TB.tag(c)).join(' ')}</div><span>${TB.pill(T('Left the chain'))}</span></div>`).concat(s.left.map((x) => leftLine(x, s.u)),
       s.un ? [`<div class="ac-l bad"><b>${q(s.un, s.u)}</b><div><b>${T('Unexplained')}</b><span class="sub">${s.unWhy || T('No entry says where it went')}</span></div><span>${TB.pill(T('Check it'), Math.abs(s.un) > A.TOL(s.in) ? 'bad' : 'warn')}</span></div>`] : []);
     const eq = [[s.good, T('out good')], [s.loss, T('loss')], [s.here, T('still here')], [s.oth, T('left the chain')], [s.un, T('unexplained')]];
